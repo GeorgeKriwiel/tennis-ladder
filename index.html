@@ -1,0 +1,945 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ladder — Tennis Elo Tracker</title>
+<style>
+  :root{
+    --bg:#EEF3EC;
+    --surface:#FFFFFF;
+    --surface-alt:#E3ECE5;
+    --ink:#16262B;
+    --ink-muted:#52686F;
+    --ink-faint:#8A9CA1;
+    --court:#0E6E8C;
+    --court-deep:#094F63;
+    --court-tint:rgba(14,110,140,0.10);
+    --ball:#C7D92B;
+    --ball-ink:#3A4400;
+    --win:#2E7D5B;
+    --win-tint:rgba(46,125,91,0.12);
+    --loss:#B8583A;
+    --loss-tint:rgba(184,88,58,0.12);
+    --line:rgba(22,38,43,0.13);
+    --line-strong:rgba(22,38,43,0.26);
+    --radius:10px;
+    --radius-sm:6px;
+    --shadow-card:0 1px 2px rgba(22,38,43,0.06), 0 1px 0 rgba(22,38,43,0.04);
+    --shadow-panel:-8px 0 24px rgba(16,28,32,0.18);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0C1A1F;
+      --surface:#12262E;
+      --surface-alt:#1A333C;
+      --ink:#E9F3EF;
+      --ink-muted:#9FB8BD;
+      --ink-faint:#5F7C82;
+      --court:#57C7E3;
+      --court-deep:#2FA0C2;
+      --court-tint:rgba(87,199,227,0.12);
+      --ball:#DCEB57;
+      --ball-ink:#23290A;
+      --win:#68C79C;
+      --win-tint:rgba(104,199,156,0.14);
+      --loss:#E2926B;
+      --loss-tint:rgba(226,146,107,0.14);
+      --line:rgba(233,243,239,0.14);
+      --line-strong:rgba(233,243,239,0.26);
+      --shadow-card:0 1px 2px rgba(0,0,0,0.35);
+      --shadow-panel:-8px 0 28px rgba(0,0,0,0.5);
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#0C1A1F; --surface:#12262E; --surface-alt:#1A333C; --ink:#E9F3EF; --ink-muted:#9FB8BD; --ink-faint:#5F7C82;
+    --court:#57C7E3; --court-deep:#2FA0C2; --court-tint:rgba(87,199,227,0.12);
+    --ball:#DCEB57; --ball-ink:#23290A; --win:#68C79C; --win-tint:rgba(104,199,156,0.14);
+    --loss:#E2926B; --loss-tint:rgba(226,146,107,0.14); --line:rgba(233,243,239,0.14); --line-strong:rgba(233,243,239,0.26);
+    --shadow-card:0 1px 2px rgba(0,0,0,0.35); --shadow-panel:-8px 0 28px rgba(0,0,0,0.5);
+  }
+  :root[data-theme="light"]{
+    --bg:#EEF3EC; --surface:#FFFFFF; --surface-alt:#E3ECE5; --ink:#16262B; --ink-muted:#52686F; --ink-faint:#8A9CA1;
+    --court:#0E6E8C; --court-deep:#094F63; --court-tint:rgba(14,110,140,0.10);
+    --ball:#C7D92B; --ball-ink:#3A4400; --win:#2E7D5B; --win-tint:rgba(46,125,91,0.12);
+    --loss:#B8583A; --loss-tint:rgba(184,88,58,0.12); --line:rgba(22,38,43,0.13); --line-strong:rgba(22,38,43,0.26);
+    --shadow-card:0 1px 2px rgba(22,38,43,0.06), 0 1px 0 rgba(22,38,43,0.04); --shadow-panel:-8px 0 24px rgba(16,28,32,0.18);
+  }
+
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--bg);
+    color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    font-size:15px;
+    line-height:1.5;
+    -webkit-font-smoothing:antialiased;
+  }
+  a{color:inherit;}
+  button{font-family:inherit;}
+  ::selection{background:var(--ball);color:var(--ball-ink);}
+  :focus-visible{outline:2px solid var(--court);outline-offset:2px;border-radius:3px;}
+
+  .mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace;font-variant-numeric:tabular-nums;}
+  .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;}
+
+  .app{max-width:1080px;margin:0 auto;padding:0 24px 80px;}
+
+  /* ---------- Header ---------- */
+  .app-header{
+    display:flex;align-items:center;justify-content:space-between;gap:20px;
+    padding:22px 0 18px;border-bottom:1px solid var(--line);
+    flex-wrap:wrap;
+  }
+  .brand{display:flex;align-items:center;gap:12px;}
+  .brand svg{flex:none;display:block;}
+  .brand-text h1{
+    margin:0;font-size:1.05rem;font-weight:800;letter-spacing:0.12em;text-transform:uppercase;
+  }
+  .brand-text p{margin:1px 0 0;font-size:0.78rem;color:var(--ink-muted);}
+
+  .header-right{display:flex;align-items:center;gap:18px;flex-wrap:wrap;}
+
+  .tabs{display:flex;gap:4px;background:var(--surface-alt);padding:3px;border-radius:var(--radius-sm);}
+  .tab-btn{
+    appearance:none;border:none;background:transparent;color:var(--ink-muted);
+    font-size:0.76rem;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;
+    padding:8px 14px;border-radius:4px;cursor:pointer;
+  }
+  .tab-btn[aria-selected="true"]{background:var(--surface);color:var(--ink);box-shadow:var(--shadow-card);}
+  .tab-btn:hover:not([aria-selected="true"]){color:var(--ink);}
+
+  .btn-primary{
+    appearance:none;border:none;cursor:pointer;
+    background:var(--ball);color:var(--ball-ink);
+    font-size:0.78rem;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;
+    padding:10px 16px;border-radius:var(--radius-sm);
+    display:inline-flex;align-items:center;gap:7px;
+    box-shadow:var(--shadow-card);
+  }
+  .btn-primary:hover{filter:brightness(0.96);}
+  .btn-primary:active{filter:brightness(0.9);}
+
+  .theme-toggle{
+    appearance:none;border:1px solid var(--line-strong);background:var(--surface);color:var(--ink-muted);
+    width:32px;height:32px;border-radius:50%;cursor:pointer;display:flex;align-items:center;justify-content:center;
+  }
+  .theme-toggle:hover{color:var(--ink);}
+
+  /* ---------- Section framing ---------- */
+  .view{display:none;padding-top:28px;}
+  .view.active{display:block;}
+  .view-head{display:flex;align-items:baseline;justify-content:space-between;gap:16px;margin-bottom:16px;flex-wrap:wrap;}
+  .view-head h2{margin:0;font-size:1rem;font-weight:800;letter-spacing:0.08em;text-transform:uppercase;}
+  .view-head .meta{font-size:0.8rem;color:var(--ink-muted);}
+
+  /* ---------- Ladder table ---------- */
+  .table-scroll{overflow-x:auto;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);box-shadow:var(--shadow-card);}
+  table.ladder{width:100%;border-collapse:collapse;min-width:720px;}
+  table.ladder thead th{
+    text-align:left;font-size:0.68rem;font-weight:700;letter-spacing:0.09em;text-transform:uppercase;
+    color:var(--ink-faint);padding:12px 14px;border-bottom:1px solid var(--line);white-space:nowrap;
+  }
+  table.ladder tbody td{padding:12px 14px;border-bottom:1px solid var(--line);vertical-align:middle;}
+  table.ladder tbody tr:last-child td{border-bottom:none;}
+  table.ladder tbody tr{cursor:pointer;}
+  table.ladder tbody tr:hover{background:var(--surface-alt);}
+  table.ladder tbody tr:focus-visible{outline:2px solid var(--court);outline-offset:-2px;}
+
+  .rank-cell{font-weight:800;font-size:0.95rem;width:34px;color:var(--ink-muted);}
+  .rank-1 .rank-cell{color:var(--court);}
+
+  .player-cell{display:flex;align-items:center;gap:10px;min-width:170px;}
+  .avatar{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:0.68rem;font-weight:800;flex:none;letter-spacing:0.02em;}
+  .avatar-0{background:#DCEAF0;color:#0A4F63;}
+  .avatar-1{background:#E4EFD9;color:#33521E;}
+  .avatar-2{background:#F2E6D3;color:#6B4A18;}
+  .avatar-3{background:#F0DAD2;color:#7A3B22;}
+  .avatar-4{background:#DDE3EC;color:#2E3A55;}
+  .avatar-5{background:#EDE7D3;color:#5C4E14;}
+  @media (prefers-color-scheme:dark){.avatar-0{background:#173C48;color:#8FD8EC;}}
+  :root[data-theme="dark"] .avatar-0{background:#173C48;color:#8FD8EC;}
+  .player-name{font-weight:650;}
+  .top-seed{
+    display:inline-block;margin-left:8px;font-size:0.6rem;font-weight:800;letter-spacing:0.08em;
+    text-transform:uppercase;color:var(--ball-ink);background:var(--ball);padding:2px 6px;border-radius:3px;vertical-align:middle;
+  }
+
+  .rating-cell{font-size:1.1rem;font-weight:800;}
+  .delta-chip{
+    display:inline-flex;align-items:center;gap:2px;font-size:0.78rem;font-weight:700;
+    padding:3px 7px;border-radius:20px;
+  }
+  .delta-up{color:var(--win);background:var(--win-tint);}
+  .delta-down{color:var(--loss);background:var(--loss-tint);}
+  .delta-none{color:var(--ink-faint);}
+
+  .record-cell{color:var(--ink-muted);font-size:0.88rem;}
+  .streak-chip{font-size:0.76rem;font-weight:700;padding:3px 7px;border-radius:20px;}
+  .streak-w{color:var(--win);background:var(--win-tint);}
+  .streak-l{color:var(--loss);background:var(--loss-tint);}
+
+  .form-dots{display:flex;gap:3px;}
+  .form-dot{width:8px;height:8px;border-radius:50%;flex:none;}
+  .form-dot.w{background:var(--win);}
+  .form-dot.l{background:var(--loss-tint);border:1.5px solid var(--loss);background-clip:padding-box;}
+
+  .spark-cell canvas{display:block;width:88px;height:28px;}
+
+  /* ---------- Matches ---------- */
+  .match-list{display:flex;flex-direction:column;gap:10px;}
+  .match-card{
+    display:flex;align-items:center;gap:16px;background:var(--surface);border:1px solid var(--line);
+    border-radius:var(--radius);padding:13px 16px;box-shadow:var(--shadow-card);flex-wrap:wrap;
+  }
+  .match-date{font-size:0.72rem;color:var(--ink-faint);width:78px;flex:none;}
+  .match-body{flex:1 1 260px;min-width:200px;}
+  .match-line{font-size:0.92rem;}
+  .match-line .winner{font-weight:750;}
+  .match-line .vs{color:var(--ink-faint);font-weight:500;margin:0 4px;}
+  .match-score{font-size:0.78rem;color:var(--ink-muted);margin-top:2px;}
+  .match-deltas{display:flex;gap:8px;flex:none;}
+
+  .empty-state{padding:40px 20px;text-align:center;color:var(--ink-muted);font-size:0.9rem;}
+
+  /* ---------- Player detail ---------- */
+  .back-link{
+    display:inline-flex;align-items:center;gap:5px;background:none;border:none;color:var(--court);
+    font-size:0.8rem;font-weight:700;cursor:pointer;padding:0;margin-bottom:16px;
+  }
+  .player-head{display:flex;justify-content:space-between;align-items:flex-start;gap:24px;flex-wrap:wrap;margin-bottom:18px;}
+  .player-head-left{display:flex;align-items:center;gap:14px;}
+  .player-head-left .avatar{width:52px;height:52px;font-size:1rem;}
+  .player-head h2{margin:0 0 3px;font-size:1.3rem;font-weight:800;}
+  .player-head .sub{font-size:0.82rem;color:var(--ink-muted);}
+  .player-stats{display:flex;gap:26px;flex-wrap:wrap;}
+  .stat-block{text-align:right;}
+  .stat-block .num{font-size:1.7rem;font-weight:800;}
+  .stat-block .label{font-size:0.66rem;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:var(--ink-faint);}
+
+  .chart-card{
+    background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+    padding:18px 18px 8px;box-shadow:var(--shadow-card);margin-bottom:22px;position:relative;
+  }
+  .chart-card h3{margin:0 0 12px;font-size:0.78rem;font-weight:700;letter-spacing:0.07em;text-transform:uppercase;color:var(--ink-muted);}
+  .chart-wrap{position:relative;height:220px;}
+  .chart-wrap canvas{width:100%;height:100%;display:block;}
+  .chart-tooltip{
+    position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);
+    font-size:0.72rem;padding:6px 9px;border-radius:5px;transform:translate(-50%,-115%);opacity:0;white-space:nowrap;z-index:5;
+  }
+  :root[data-theme="dark"] .chart-tooltip{background:var(--surface-alt);color:var(--ink);border:1px solid var(--line-strong);}
+  @media (prefers-color-scheme:dark){.chart-tooltip{background:var(--surface-alt);color:var(--ink);border:1px solid var(--line-strong);}}
+  .chart-tooltip.show{opacity:1;}
+
+  /* ---------- Log match panel ---------- */
+  .panel-backdrop{
+    position:fixed;inset:0;background:rgba(10,18,20,0.42);opacity:0;pointer-events:none;transition:opacity .18s ease;z-index:20;
+  }
+  .panel-backdrop.open{opacity:1;pointer-events:auto;}
+  .log-panel{
+    position:fixed;top:0;right:0;bottom:0;width:min(420px,92vw);background:var(--surface);
+    box-shadow:var(--shadow-panel);z-index:21;transform:translateX(100%);transition:transform .2s ease;
+    display:flex;flex-direction:column;
+  }
+  .log-panel.open{transform:translateX(0);}
+  .log-panel-head{display:flex;align-items:center;justify-content:space-between;padding:18px 20px;border-bottom:1px solid var(--line);}
+  .log-panel-head h2{margin:0;font-size:0.95rem;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;}
+  .icon-btn{appearance:none;background:none;border:none;color:var(--ink-muted);cursor:pointer;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;}
+  .icon-btn:hover{background:var(--surface-alt);color:var(--ink);}
+  .log-panel-body{padding:20px;overflow-y:auto;flex:1;display:flex;flex-direction:column;gap:16px;}
+
+  .field label{display:block;font-size:0.7rem;font-weight:700;letter-spacing:0.07em;text-transform:uppercase;color:var(--ink-faint);margin-bottom:6px;}
+  .field select,.field input{
+    width:100%;padding:9px 10px;border:1px solid var(--line-strong);border-radius:var(--radius-sm);
+    background:var(--bg);color:var(--ink);font-size:0.9rem;font-family:inherit;
+  }
+  .field-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+
+  .winner-pick{display:flex;gap:8px;}
+  .winner-opt{flex:1;position:relative;}
+  .winner-opt input{position:absolute;opacity:0;inset:0;cursor:pointer;margin:0;width:100%;height:100%;}
+  .winner-opt span{
+    display:block;text-align:center;padding:9px 8px;border:1px solid var(--line-strong);border-radius:var(--radius-sm);
+    font-size:0.82rem;font-weight:650;color:var(--ink-muted);
+  }
+  .winner-opt input:checked + span{border-color:var(--court);color:var(--court);background:var(--court-tint);font-weight:750;}
+  .winner-opt input:focus-visible + span{outline:2px solid var(--court);outline-offset:2px;}
+
+  .preview{
+    background:var(--surface-alt);border-radius:var(--radius-sm);padding:12px 14px;font-size:0.82rem;
+    display:flex;flex-direction:column;gap:6px;
+  }
+  .preview-row{display:flex;justify-content:space-between;align-items:center;}
+  .preview-name{color:var(--ink-muted);}
+  .preview-calc{font-weight:700;}
+
+  .log-panel-foot{padding:16px 20px;border-top:1px solid var(--line);}
+  .submit-btn{
+    width:100%;appearance:none;border:none;cursor:pointer;background:var(--court);color:#fff;
+    font-size:0.85rem;font-weight:750;letter-spacing:0.03em;padding:12px;border-radius:var(--radius-sm);
+  }
+  .submit-btn:hover{background:var(--court-deep);}
+  .submit-btn:disabled{opacity:0.5;cursor:not-allowed;}
+
+  /* ---------- Toast ---------- */
+  .toast{
+    position:fixed;left:50%;bottom:26px;transform:translate(-50%,12px);background:var(--ink);color:var(--bg);
+    padding:11px 18px;border-radius:8px;font-size:0.85rem;font-weight:600;opacity:0;pointer-events:none;
+    transition:opacity .18s ease, transform .18s ease;z-index:30;display:flex;align-items:center;gap:8px;
+  }
+  .toast.show{opacity:1;transform:translate(-50%,0);}
+  .toast .dot{width:7px;height:7px;border-radius:50%;background:var(--ball);flex:none;}
+
+  @media (prefers-reduced-motion:reduce){
+    *{transition:none !important;animation:none !important;}
+  }
+
+  @media (max-width:640px){
+    .app{padding:0 14px 64px;}
+    .app-header{padding:16px 0;}
+    .player-stats{width:100%;justify-content:space-between;}
+    .stat-block{text-align:left;}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="app-header">
+    <div class="brand">
+      <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true">
+        <circle cx="16" cy="16" r="14.5" fill="var(--ball)" stroke="var(--line-strong)" stroke-width="1"/>
+        <path d="M3.5 8.5 C 13 14, 13 18, 3.5 23.5" stroke="var(--ball-ink)" stroke-width="1.4" fill="none" opacity="0.5"/>
+        <path d="M28.5 8.5 C 19 14, 19 18, 28.5 23.5" stroke="var(--ball-ink)" stroke-width="1.4" fill="none" opacity="0.5"/>
+      </svg>
+      <div class="brand-text">
+        <h1>Ladder</h1>
+        <p>Friday court crew &middot; rated since May 2026</p>
+      </div>
+    </div>
+    <div class="header-right">
+      <nav class="tabs" role="tablist" aria-label="Views">
+        <button class="tab-btn" role="tab" data-view="ladder" aria-selected="true">Ladder</button>
+        <button class="tab-btn" role="tab" data-view="matches" aria-selected="false">Matches</button>
+      </nav>
+      <button class="btn-primary" id="openLogBtn">+ Log match</button>
+      <button class="theme-toggle" id="themeToggle" title="Toggle theme" aria-label="Toggle color theme">
+        <svg id="themeIcon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M2 12h2M20 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- LADDER VIEW -->
+  <section class="view active" id="view-ladder">
+    <div class="view-head">
+      <h2>Current ladder</h2>
+      <span class="meta" id="ladderMeta"></span>
+    </div>
+    <div class="table-scroll">
+      <table class="ladder">
+        <thead>
+          <tr>
+            <th scope="col">#</th>
+            <th scope="col">Player</th>
+            <th scope="col">Rating</th>
+            <th scope="col">Last Δ</th>
+            <th scope="col">Record</th>
+            <th scope="col">Streak</th>
+            <th scope="col">Form</th>
+            <th scope="col">Trend</th>
+          </tr>
+        </thead>
+        <tbody id="ladderBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- MATCHES VIEW -->
+  <section class="view" id="view-matches">
+    <div class="view-head">
+      <h2>Match log</h2>
+      <span class="meta" id="matchesMeta"></span>
+    </div>
+    <div class="match-list" id="matchList"></div>
+  </section>
+
+  <!-- PLAYER DETAIL VIEW -->
+  <section class="view" id="view-player">
+    <button class="back-link" id="backToLadder">&#8249; Ladder</button>
+    <div class="player-head">
+      <div class="player-head-left">
+        <div class="avatar" id="pdAvatar"></div>
+        <div>
+          <h2 id="pdName"></h2>
+          <div class="sub" id="pdSub"></div>
+        </div>
+      </div>
+      <div class="player-stats">
+        <div class="stat-block"><div class="num mono" id="pdRating"></div><div class="label">Rating</div></div>
+        <div class="stat-block"><div class="num mono" id="pdPeak"></div><div class="label">Peak</div></div>
+        <div class="stat-block"><div class="num mono" id="pdRecord"></div><div class="label">Record</div></div>
+      </div>
+    </div>
+    <div class="chart-card">
+      <h3>Rating over time</h3>
+      <div class="chart-wrap">
+        <canvas id="pdChart" role="img" aria-label=""></canvas>
+        <div class="chart-tooltip" id="pdTooltip"></div>
+      </div>
+    </div>
+    <div class="view-head"><h2>Match history</h2></div>
+    <div class="match-list" id="pdMatchList"></div>
+  </section>
+
+</div>
+
+<!-- LOG MATCH PANEL -->
+<div class="panel-backdrop" id="panelBackdrop"></div>
+<aside class="log-panel" id="logPanel" aria-hidden="true" aria-label="Log a match">
+  <div class="log-panel-head">
+    <h2>Log a match</h2>
+    <button class="icon-btn" id="closeLogBtn" aria-label="Close">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
+  <div class="log-panel-body">
+    <div class="field-row">
+      <div class="field">
+        <label for="playerA">Player A</label>
+        <select id="playerA"></select>
+      </div>
+      <div class="field">
+        <label for="playerB">Player B</label>
+        <select id="playerB"></select>
+      </div>
+    </div>
+    <div class="field">
+      <label>Winner</label>
+      <div class="winner-pick">
+        <label class="winner-opt"><input type="radio" name="winner" value="A" checked><span id="winLabelA">A</span></label>
+        <label class="winner-opt"><input type="radio" name="winner" value="B"><span id="winLabelB">B</span></label>
+      </div>
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label for="matchScore">Score</label>
+        <input type="text" id="matchScore" placeholder="6-4, 6-3" value="">
+      </div>
+      <div class="field">
+        <label for="matchDate">Date</label>
+        <input type="date" id="matchDate">
+      </div>
+    </div>
+    <div class="preview" id="preview"></div>
+  </div>
+  <div class="log-panel-foot">
+    <button class="submit-btn" id="submitMatch">Save match</button>
+  </div>
+</aside>
+
+<div class="toast" id="toast"><span class="dot"></span><span id="toastMsg"></span></div>
+
+<script>
+(function(){
+  "use strict";
+
+  var SEASON_START = "2026-05-01";
+  var TODAY = "2026-07-17";
+  var K = 32;
+
+  var ROSTER = [
+    {id:"maya",  name:"Maya Chen"},
+    {id:"jordan",name:"Jordan Reyes"},
+    {id:"priya", name:"Priya Nair"},
+    {id:"sam",   name:"Sam O'Connell"},
+    {id:"theo",  name:"Theo Brandt"},
+    {id:"alex",  name:"Alex Kim"}
+  ];
+
+  var SEED_MATCHES = [
+    ["2026-05-02","maya","theo","6-2, 6-1"],
+    ["2026-05-02","jordan","alex","6-3, 6-4"],
+    ["2026-05-06","priya","sam","7-5, 6-4"],
+    ["2026-05-06","maya","jordan","6-4, 3-6, 6-3"],
+    ["2026-05-09","sam","theo","6-3, 6-2"],
+    ["2026-05-09","priya","alex","6-1, 6-2"],
+    ["2026-05-13","jordan","priya","6-4, 6-4"],
+    ["2026-05-13","maya","sam","6-2, 6-3"],
+    ["2026-05-16","theo","alex","7-6, 6-4"],
+    ["2026-05-16","jordan","sam","6-3, 4-6, 6-2"],
+    ["2026-05-20","maya","priya","6-4, 6-2"],
+    ["2026-05-20","sam","alex","6-4, 6-1"],
+    ["2026-05-23","priya","theo","6-2, 6-3"],
+    ["2026-05-27","jordan","theo","6-1, 6-2"],
+    ["2026-05-30","maya","alex","6-0, 6-1"],
+    ["2026-06-03","sam","priya","6-4, 3-6, 7-5"],
+    ["2026-06-06","jordan","maya","7-6, 4-6, 6-4"],
+    ["2026-06-10","priya","jordan","6-4, 6-4"],
+    ["2026-06-13","maya","theo","6-1, 6-2"],
+    ["2026-06-17","sam","theo","6-4, 6-3"],
+    ["2026-06-20","alex","theo","6-4, 3-6, 6-4"],
+    ["2026-06-24","maya","sam","6-3, 6-2"],
+    ["2026-06-27","jordan","alex","6-2, 6-1"],
+    ["2026-07-01","priya","sam","6-4, 6-4"],
+    ["2026-07-04","maya","jordan","6-4, 6-4"],
+    ["2026-07-08","sam","alex","6-3, 6-2"],
+    ["2026-07-11","priya","theo","6-1, 6-3"],
+    ["2026-07-15","maya","priya","6-3, 6-4"]
+  ];
+
+  var state = { players:{}, order:[], matches:[] };
+
+  ROSTER.forEach(function(p, i){
+    state.players[p.id] = {
+      id:p.id, name:p.name, idx:i, rating:1200, wins:0, losses:0,
+      results:[], history:[{date:SEASON_START, rating:1200}]
+    };
+    state.order.push(p.id);
+  });
+
+  function expected(ra, rb){ return 1/(1+Math.pow(10,(rb-ra)/400)); }
+
+  function applyMatch(winnerId, loserId, score, date, silent){
+    var w = state.players[winnerId], l = state.players[loserId];
+    var ew = expected(w.rating, l.rating);
+    var el = expected(l.rating, w.rating);
+    var wNew = Math.round(w.rating + K*(1-ew));
+    var lNew = Math.round(l.rating + K*(0-el));
+    var deltaW = wNew - w.rating, deltaL = lNew - l.rating;
+    w.rating = wNew; l.rating = lNew;
+    w.wins++; l.losses++;
+    w.results.push("W"); l.results.push("L");
+    w.history.push({date:date, rating:wNew});
+    l.history.push({date:date, rating:lNew});
+    var m = {date:date, winnerId:winnerId, loserId:loserId, score:score, deltaW:deltaW, deltaL:deltaL};
+    if(silent){ state.matches.push(m); } else { state.matches.unshift(m); }
+    return m;
+  }
+
+  SEED_MATCHES.forEach(function(row){ applyMatch(row[1], row[2], row[3], row[0], true); });
+  state.matches.reverse();
+
+  function fmtDate(iso){
+    var d = new Date(iso + "T00:00:00");
+    return d.toLocaleDateString("en-US", {month:"short", day:"numeric"});
+  }
+  function initials(name){
+    var parts = name.split(" ").filter(Boolean);
+    return (parts[0][0] + (parts[1] ? parts[1][0] : "")).toUpperCase();
+  }
+  function rankedPlayers(){
+    return state.order.map(function(id){ return state.players[id]; })
+      .slice().sort(function(a,b){ return b.rating - a.rating; });
+  }
+  function streakOf(p){
+    if(!p.results.length) return null;
+    var last = p.results[p.results.length-1];
+    var n = 0;
+    for(var i=p.results.length-1;i>=0;i--){
+      if(p.results[i]===last) n++; else break;
+    }
+    return {type:last, n:n};
+  }
+  function lastDelta(p){
+    if(p.history.length < 2) return null;
+    return p.history[p.history.length-1].rating - p.history[p.history.length-2].rating;
+  }
+  function peakRating(p){
+    return p.history.reduce(function(m,h){ return Math.max(m,h.rating); }, p.history[0].rating);
+  }
+
+  /* ---------- Sparkline / chart drawing ---------- */
+  function courtColor(){ return getComputedStyle(document.documentElement).getPropertyValue("--court").trim(); }
+  function lineColor(){ return getComputedStyle(document.documentElement).getPropertyValue("--line").trim(); }
+  function inkFaint(){ return getComputedStyle(document.documentElement).getPropertyValue("--ink-faint").trim(); }
+  function inkColor(){ return getComputedStyle(document.documentElement).getPropertyValue("--ink").trim(); }
+
+  function setupCanvas(canvas){
+    var dpr = window.devicePixelRatio || 1;
+    var rect = canvas.getBoundingClientRect();
+    var w = Math.max(rect.width, 1), h = Math.max(rect.height, 1);
+    canvas.width = Math.round(w*dpr);
+    canvas.height = Math.round(h*dpr);
+    var ctx = canvas.getContext("2d");
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    return {ctx:ctx, w:w, h:h};
+  }
+
+  function drawSpark(canvas, history){
+    if(!canvas) return;
+    var setup = setupCanvas(canvas);
+    var ctx = setup.ctx, w = setup.w, h = setup.h;
+    ctx.clearRect(0,0,w,h);
+    var vals = history.map(function(pt){ return pt.rating; });
+    var min = Math.min.apply(null, vals), max = Math.max.apply(null, vals);
+    var pad = 4;
+    if(max===min){ max += 1; min -= 1; }
+    function x(i){ return pad + (i/(vals.length-1)) * (w - pad*2); }
+    function y(v){ return h - pad - ((v-min)/(max-min)) * (h - pad*2); }
+    ctx.beginPath();
+    vals.forEach(function(v,i){ i===0 ? ctx.moveTo(x(i),y(v)) : ctx.lineTo(x(i),y(v)); });
+    ctx.strokeStyle = courtColor();
+    ctx.lineWidth = 1.6;
+    ctx.lineJoin = "round"; ctx.lineCap = "round";
+    ctx.stroke();
+    var lastX = x(vals.length-1), lastY = y(vals[vals.length-1]);
+    ctx.beginPath();
+    ctx.arc(lastX,lastY,2.4,0,Math.PI*2);
+    ctx.fillStyle = courtColor();
+    ctx.fill();
+  }
+
+  function drawMainChart(canvas, history){
+    var setup = setupCanvas(canvas);
+    var ctx = setup.ctx, w = setup.w, h = setup.h;
+    var padL = 34, padR = 10, padT = 14, padB = 22;
+    ctx.clearRect(0,0,w,h);
+    var vals = history.map(function(pt){ return pt.rating; });
+    var min = Math.min.apply(null, vals), max = Math.max.apply(null, vals);
+    var span = max - min || 1;
+    min -= span*0.12; max += span*0.12;
+
+    function x(i){ return padL + (i/(vals.length-1)) * (w - padL - padR); }
+    function y(v){ return padT + (1 - (v-min)/(max-min)) * (h - padT - padB); }
+
+    ctx.strokeStyle = lineColor();
+    ctx.lineWidth = 1;
+    ctx.fillStyle = inkFaint();
+    ctx.font = "11px ui-monospace, Menlo, monospace";
+    ctx.textBaseline = "middle";
+    var gridSteps = 3;
+    for(var g=0; g<=gridSteps; g++){
+      var gv = min + (max-min)*g/gridSteps;
+      var gy = y(gv);
+      ctx.beginPath();
+      ctx.moveTo(padL, gy); ctx.lineTo(w-padR, gy);
+      ctx.stroke();
+      ctx.textAlign = "right";
+      ctx.fillText(Math.round(gv), padL-8, gy);
+    }
+
+    ctx.textAlign = "left";
+    ctx.fillText(fmtDate(history[0].date), padL, h-8);
+    ctx.textAlign = "right";
+    ctx.fillText(fmtDate(history[history.length-1].date), w-padR, h-8);
+
+    var grad = ctx.createLinearGradient(0,padT,0,h-padB);
+    grad.addColorStop(0, courtColor()+"33");
+    grad.addColorStop(1, courtColor()+"00");
+    ctx.beginPath();
+    vals.forEach(function(v,i){ i===0 ? ctx.moveTo(x(i),y(v)) : ctx.lineTo(x(i),y(v)); });
+    ctx.lineTo(x(vals.length-1), h-padB);
+    ctx.lineTo(x(0), h-padB);
+    ctx.closePath();
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    ctx.beginPath();
+    vals.forEach(function(v,i){ i===0 ? ctx.moveTo(x(i),y(v)) : ctx.lineTo(x(i),y(v)); });
+    ctx.strokeStyle = courtColor();
+    ctx.lineWidth = 2;
+    ctx.lineJoin = "round"; ctx.lineCap = "round";
+    ctx.stroke();
+
+    var lastX = x(vals.length-1), lastY = y(vals[vals.length-1]);
+    ctx.beginPath();
+    ctx.arc(lastX,lastY,7,0,Math.PI*2);
+    ctx.fillStyle = courtColor()+"26";
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(lastX,lastY,3.6,0,Math.PI*2);
+    ctx.fillStyle = courtColor();
+    ctx.fill();
+
+    canvas._chartMeta = {x:x, y:y, history:history, padL:padL, padR:padR, w:w, h:h};
+  }
+
+  function bindChartHover(canvas, tooltip){
+    function handle(evt){
+      var meta = canvas._chartMeta;
+      if(!meta) return;
+      var rect = canvas.getBoundingClientRect();
+      var mx = evt.clientX - rect.left;
+      var count = meta.history.length;
+      var idx = Math.round(((mx - meta.padL) / (meta.w - meta.padL - meta.padR)) * (count-1));
+      idx = Math.max(0, Math.min(count-1, idx));
+      var px = meta.x(idx), py = meta.y(meta.history[idx].rating);
+      tooltip.style.left = px + "px";
+      tooltip.style.top = py + "px";
+      tooltip.textContent = fmtDate(meta.history[idx].date) + " — " + meta.history[idx].rating;
+      tooltip.classList.add("show");
+      redrawWithCrosshair(idx);
+    }
+    function redrawWithCrosshair(idx){
+      var meta = canvas._chartMeta;
+      drawMainChart(canvas, meta.history);
+      var ctx = canvas.getContext("2d");
+      var m2 = canvas._chartMeta;
+      var px = m2.x(idx), py = m2.y(m2.history[idx].rating);
+      ctx.save();
+      ctx.beginPath();
+      ctx.setLineDash([3,3]);
+      ctx.strokeStyle = inkFaint();
+      ctx.lineWidth = 1;
+      ctx.moveTo(px, 14); ctx.lineTo(px, m2.h-22);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.beginPath();
+      ctx.arc(px,py,4,0,Math.PI*2);
+      ctx.fillStyle = inkColor();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(px,py,2,0,Math.PI*2);
+      ctx.fillStyle = courtColor();
+      ctx.fill();
+      ctx.restore();
+    }
+    canvas.addEventListener("mousemove", handle);
+    canvas.addEventListener("mouseleave", function(){
+      tooltip.classList.remove("show");
+      var meta = canvas._chartMeta;
+      if(meta) drawMainChart(canvas, meta.history);
+    });
+  }
+
+  /* ---------- Rendering ---------- */
+  function renderLadder(){
+    var body = document.getElementById("ladderBody");
+    body.innerHTML = "";
+    var ranked = rankedPlayers();
+    document.getElementById("ladderMeta").textContent = ranked.length + " players · K-factor 32 · through " + fmtDate(TODAY);
+
+    ranked.forEach(function(p, i){
+      var tr = document.createElement("tr");
+      tr.tabIndex = 0;
+      if(i===0) tr.className = "rank-1";
+      tr.setAttribute("data-player", p.id);
+
+      var delta = lastDelta(p);
+      var deltaHtml = delta===null ? '<span class="delta-chip delta-none">—</span>'
+        : delta>=0 ? '<span class="delta-chip delta-up mono">▲ ' + delta + '</span>'
+        : '<span class="delta-chip delta-down mono">▼ ' + Math.abs(delta) + '</span>';
+
+      var st = streakOf(p);
+      var streakHtml = st ? '<span class="streak-chip ' + (st.type==="W"?"streak-w":"streak-l") + '">' + st.type + st.n + '</span>' : "—";
+
+      var last5 = p.results.slice(-5);
+      while(last5.length < 5) last5.unshift(null);
+      var dotsHtml = last5.map(function(r){
+        if(r===null) return '<span class="form-dot" style="background:var(--line)"></span>';
+        return '<span class="form-dot ' + (r==="W"?"w":"l") + '"></span>';
+      }).join("");
+
+      tr.innerHTML =
+        '<td class="rank-cell mono">' + (i+1) + '</td>' +
+        '<td><div class="player-cell"><div class="avatar avatar-' + (p.idx%6) + '">' + initials(p.name) + '</div>' +
+          '<span class="player-name">' + p.name + '</span>' + (i===0 ? '<span class="top-seed">Top seed</span>' : '') + '</div></td>' +
+        '<td class="rating-cell mono">' + p.rating + '</td>' +
+        '<td>' + deltaHtml + '</td>' +
+        '<td class="record-cell mono">' + p.wins + '–' + p.losses + '</td>' +
+        '<td>' + streakHtml + '</td>' +
+        '<td><div class="form-dots">' + dotsHtml + '</div></td>' +
+        '<td class="spark-cell"><canvas></canvas></td>';
+
+      tr.addEventListener("click", function(){ showPlayer(p.id); });
+      tr.addEventListener("keydown", function(e){ if(e.key==="Enter" || e.key===" "){ e.preventDefault(); showPlayer(p.id); } });
+      body.appendChild(tr);
+    });
+
+    requestAnimationFrame(function(){
+      ranked.forEach(function(p){
+        var row = body.querySelector('tr[data-player="' + p.id + '"] canvas');
+        if(row) drawSpark(row, p.history);
+      });
+    });
+  }
+
+  function matchCardHtml(m){
+    var w = state.players[m.winnerId], l = state.players[m.loserId];
+    return '<div class="match-card">' +
+      '<div class="match-date mono">' + fmtDate(m.date) + '</div>' +
+      '<div class="match-body">' +
+        '<div class="match-line"><span class="winner">' + w.name + '</span><span class="vs">def.</span>' + l.name + '</div>' +
+        '<div class="match-score mono">' + m.score + '</div>' +
+      '</div>' +
+      '<div class="match-deltas">' +
+        '<span class="delta-chip delta-up mono">' + w.name.split(" ")[0] + ' ▲' + m.deltaW + '</span>' +
+        '<span class="delta-chip delta-down mono">' + l.name.split(" ")[0] + ' ▼' + Math.abs(m.deltaL) + '</span>' +
+      '</div>' +
+    '</div>';
+  }
+
+  function renderMatches(){
+    document.getElementById("matchesMeta").textContent = state.matches.length + " matches logged";
+    var list = document.getElementById("matchList");
+    if(!state.matches.length){
+      list.innerHTML = '<div class="empty-state">No matches yet — log the first one to open the ladder.</div>';
+      return;
+    }
+    list.innerHTML = state.matches.map(matchCardHtml).join("");
+  }
+
+  var currentPlayerId = null;
+  function showPlayer(id){
+    currentPlayerId = id;
+    var p = state.players[id];
+    var ranked = rankedPlayers();
+    var rank = ranked.findIndex(function(x){ return x.id===id; }) + 1;
+
+    document.getElementById("pdAvatar").className = "avatar avatar-" + (p.idx%6);
+    document.getElementById("pdAvatar").textContent = initials(p.name);
+    document.getElementById("pdName").textContent = p.name;
+    document.getElementById("pdSub").textContent = "Rank #" + rank + " of " + ranked.length;
+    document.getElementById("pdRating").textContent = p.rating;
+    document.getElementById("pdPeak").textContent = peakRating(p);
+    document.getElementById("pdRecord").textContent = p.wins + "–" + p.losses;
+
+    var canvas = document.getElementById("pdChart");
+    canvas.setAttribute("aria-label", "Rating trend for " + p.name + ": from 1200 to " + p.rating + " over " + (p.wins+p.losses) + " matches, peak " + peakRating(p) + ".");
+    requestAnimationFrame(function(){
+      drawMainChart(canvas, p.history);
+      if(!canvas._hoverBound){ bindChartHover(canvas, document.getElementById("pdTooltip")); canvas._hoverBound = true; }
+    });
+
+    var pMatches = state.matches.filter(function(m){ return m.winnerId===id || m.loserId===id; });
+    var pdList = document.getElementById("pdMatchList");
+    pdList.innerHTML = pMatches.length ? pMatches.map(matchCardHtml).join("") : '<div class="empty-state">No matches yet.</div>';
+
+    switchView("player");
+  }
+
+  /* ---------- View switching ---------- */
+  function switchView(name){
+    document.querySelectorAll(".view").forEach(function(v){ v.classList.remove("active"); });
+    document.getElementById("view-" + name).classList.add("active");
+    document.querySelectorAll(".tab-btn").forEach(function(btn){
+      btn.setAttribute("aria-selected", btn.getAttribute("data-view")===name ? "true" : "false");
+    });
+    window.scrollTo({top:0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"});
+  }
+  document.querySelectorAll(".tab-btn").forEach(function(btn){
+    btn.addEventListener("click", function(){ switchView(btn.getAttribute("data-view")); });
+  });
+  document.getElementById("backToLadder").addEventListener("click", function(){ switchView("ladder"); });
+
+  /* ---------- Log match panel ---------- */
+  var backdrop = document.getElementById("panelBackdrop");
+  var panel = document.getElementById("logPanel");
+  var selA = document.getElementById("playerA");
+  var selB = document.getElementById("playerB");
+
+  function fillSelects(){
+    selA.innerHTML = ""; selB.innerHTML = "";
+    state.order.forEach(function(id){
+      var p = state.players[id];
+      var oa = document.createElement("option"); oa.value = id; oa.textContent = p.name;
+      var ob = document.createElement("option"); ob.value = id; ob.textContent = p.name;
+      selA.appendChild(oa); selB.appendChild(ob);
+    });
+    selA.value = ROSTER[0].id;
+    selB.value = ROSTER[1].id;
+  }
+
+  function updatePreview(){
+    var aId = selA.value, bId = selB.value;
+    var winLabelA = document.getElementById("winLabelA");
+    var winLabelB = document.getElementById("winLabelB");
+    var preview = document.getElementById("preview");
+    var submitBtn = document.getElementById("submitMatch");
+
+    if(aId === bId){
+      winLabelA.textContent = "A wins"; winLabelB.textContent = "B wins";
+      preview.innerHTML = '<div class="preview-row"><span class="preview-name">Pick two different players.</span></div>';
+      submitBtn.disabled = true;
+      return;
+    }
+    submitBtn.disabled = false;
+    var a = state.players[aId], b = state.players[bId];
+    winLabelA.textContent = a.name.split(" ")[0];
+    winLabelB.textContent = b.name.split(" ")[0];
+
+    var eaWin = expected(a.rating, b.rating), ebWin = expected(b.rating, a.rating);
+    var aIfWin = Math.round(a.rating + K*(1-eaWin));
+    var bIfALoses = Math.round(b.rating + K*(0-ebWin));
+    var bIfWin = Math.round(b.rating + K*(1-ebWin));
+    var aIfBLoses = Math.round(a.rating + K*(0-eaWin));
+
+    preview.innerHTML =
+      '<div class="preview-row"><span class="preview-name">If ' + a.name.split(" ")[0] + ' wins</span>' +
+        '<span class="preview-calc mono">' + a.rating + ' → ' + aIfWin + ' (+' + (aIfWin-a.rating) + ') &nbsp;/&nbsp; ' + b.rating + ' → ' + bIfALoses + ' (' + (bIfALoses-b.rating) + ')</span></div>' +
+      '<div class="preview-row"><span class="preview-name">If ' + b.name.split(" ")[0] + ' wins</span>' +
+        '<span class="preview-calc mono">' + b.rating + ' → ' + bIfWin + ' (+' + (bIfWin-b.rating) + ') &nbsp;/&nbsp; ' + a.rating + ' → ' + aIfBLoses + ' (' + (aIfBLoses-a.rating) + ')</span></div>';
+  }
+
+  function openPanel(){
+    fillSelects();
+    document.getElementById("matchScore").value = "";
+    document.getElementById("matchDate").value = TODAY;
+    document.querySelector('input[name="winner"][value="A"]').checked = true;
+    updatePreview();
+    backdrop.classList.add("open");
+    panel.classList.add("open");
+    panel.setAttribute("aria-hidden","false");
+    selA.focus();
+  }
+  function closePanel(){
+    backdrop.classList.remove("open");
+    panel.classList.remove("open");
+    panel.setAttribute("aria-hidden","true");
+  }
+  document.getElementById("openLogBtn").addEventListener("click", openPanel);
+  document.getElementById("closeLogBtn").addEventListener("click", closePanel);
+  backdrop.addEventListener("click", closePanel);
+  document.addEventListener("keydown", function(e){ if(e.key==="Escape" && panel.classList.contains("open")) closePanel(); });
+  selA.addEventListener("change", updatePreview);
+  selB.addEventListener("change", updatePreview);
+
+  function showToast(msg){
+    var toast = document.getElementById("toast");
+    document.getElementById("toastMsg").textContent = msg;
+    toast.classList.add("show");
+    clearTimeout(toast._t);
+    toast._t = setTimeout(function(){ toast.classList.remove("show"); }, 2800);
+  }
+
+  document.getElementById("submitMatch").addEventListener("click", function(){
+    var aId = selA.value, bId = selB.value;
+    if(aId === bId) return;
+    var winnerSide = document.querySelector('input[name="winner"]:checked').value;
+    var winnerId = winnerSide === "A" ? aId : bId;
+    var loserId = winnerSide === "A" ? bId : aId;
+    var score = document.getElementById("matchScore").value.trim() || "6-4, 6-4";
+    var date = document.getElementById("matchDate").value || TODAY;
+
+    applyMatch(winnerId, loserId, score, date, false);
+    renderLadder();
+    renderMatches();
+    closePanel();
+    showToast(state.players[winnerId].name + " defeats " + state.players[loserId].name + " — ratings updated");
+    switchView("matches");
+  });
+
+  /* ---------- Theme toggle ---------- */
+  var root = document.documentElement;
+  document.getElementById("themeToggle").addEventListener("click", function(){
+    var current = root.getAttribute("data-theme");
+    var prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+    var effectiveDark = current ? current==="dark" : prefersDark;
+    root.setAttribute("data-theme", effectiveDark ? "light" : "dark");
+    reRenderCanvases();
+  });
+
+  function reRenderCanvases(){
+    renderLadder();
+    if(currentPlayerId) showPlayer(currentPlayerId);
+  }
+
+  /* ---------- Init ---------- */
+  renderLadder();
+  renderMatches();
+})();
+</script>
+</body>
+</html>
